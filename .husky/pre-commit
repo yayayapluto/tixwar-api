@@ -3,3 +3,4 @@
 
 bunx biome check .
 bunx tsc --noEmit
+bun test tests/unit
