@@ -16,7 +16,7 @@ x-api-env: &api-env
   MINIO_ENDPOINT: minio
   MINIO_PORT: "9000"
   MINIO_PUBLIC_ENDPOINT: localhost
-  MINIO_PUBLIC_PORT: "9000"
+  MINIO_PUBLIC_PORT: "8080"
   MINIO_ACCESS_KEY: tixwar
   MINIO_SECRET_KEY: tixwar-minio-secret
   MINIO_BUCKET: tixwar-tickets
