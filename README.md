@@ -24,14 +24,14 @@ Stack: **Bun** + **TypeScript strict**, **Express 5**, **MongoDB 7** (single rep
 
 ### Daftar endpoint
 
-35 operasi di 28 path (GET 16, POST 15, PATCH 1, DELETE 3, tanpa PUT):
+36 operasi di 29 path (GET 17, POST 15, PATCH 1, DELETE 3, tanpa PUT):
 
 - **Auth:** `POST /v1/auth/register`, `POST /v1/auth/login`, `POST /v1/auth/refresh`, `POST /v1/auth/logout`, `POST /v1/auth/forgot-password`, `POST /v1/auth/reset-password`
 - **Events:** `GET /v1/events`, `POST /v1/events`, `GET /v1/events/:id`, `PATCH /v1/events/:id`, `DELETE /v1/events/:id`, `GET /v1/events/:id/stats`, `GET /v1/events/:id/stream`, `POST /v1/events/:id/tiers/bulk`
 - **Orders:** `GET /v1/orders`, `POST /v1/orders`, `GET /v1/orders/:id`, `POST /v1/orders/:id/cancel`, `POST /v1/orders/:id/pay`, `GET /v1/orders/:id/stream`
 - **Tickets:** `GET /v1/tickets`, `GET /v1/tickets/:id`
 - **API keys dan webhooks:** `GET /v1/api-keys`, `POST /v1/api-keys`, `DELETE /v1/api-keys/:id`, `GET /v1/webhooks/endpoints`, `POST /v1/webhooks/endpoints`, `DELETE /v1/webhooks/endpoints/:id`
-- **Health dan debug:** `GET /health`, `GET /ready`, `GET /metrics`, `GET /debug/stream`, `POST /debug/load`, `GET /debug/chaos`, `POST /debug/chaos`
+- **Health dan debug:** `GET /health`, `GET /ready`, `GET /metrics`, `GET /debug/stream`, `POST /debug/load`, `GET /debug/load/progress/:runId`, `GET /debug/chaos`, `POST /debug/chaos`
 
 ---
 
