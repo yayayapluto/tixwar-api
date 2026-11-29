@@ -4,8 +4,8 @@ import { openSseStream } from '../../debug/sse.ts';
 import { requireDebugAccess } from '../../middleware/auth.ts';
 import { validate, validated } from '../../middleware/validate.ts';
 import { buildEnvelope } from '../../shared/http.ts';
-import { pathParam } from '../../shared/request.ts';
 import { notFound } from '../../shared/problem.ts';
+import { pathParam } from '../../shared/request.ts';
 import {
   type DebugChaosInput,
   type DebugLoadInput,
@@ -54,9 +54,7 @@ export const createDebugRouter = (deps: AppDeps, auth: RequestHandler): Router =
       const runId = pathParam(req, 'runId');
       const progress = getLoadProgress(runId);
       if (!progress) throw notFound('Load run not found');
-      res.json(
-        buildEnvelope({ data: progress, self: `/debug/load/progress/${runId}`, limit: 1 }),
-      );
+      res.json(buildEnvelope({ data: progress, self: `/debug/load/progress/${runId}`, limit: 1 }));
     } catch (error) {
       next(error);
     }
