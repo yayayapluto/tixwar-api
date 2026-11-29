@@ -1,3 +1,5 @@
+> **Amandemen (ADR 009, 2026-11-29): sharding dihapus.** MongoDB berjalan sebagai single replica set `rs0`, bukan sharded cluster via `mongos`. Semua bagian PRD yang menyebut `mongos`, shard key `{ userId: 1 }`, scatter-gather, reshard, atau `verify-sharding` (terutama §6.2 dan §9.5) sudah tidak berlaku dan belum diperbarui menyeluruh; yang berlaku adalah `docs/architecture.md` §4 dan ADR 009. Perilaku API, indeks, dan transaksi tidak berubah selain topologi.
+
 # PRD — TixWar: Flash Sale Ticketing API
 
 **Tugas Study Club — REST API (Express, Bun, TypeScript, MongoDB)**  

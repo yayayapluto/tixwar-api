@@ -215,7 +215,7 @@ export const buildOpenApiDocument = (): Record<string, unknown> => ({
     title: 'TixWar — Flash Sale Ticketing API',
     version: '1.0.0',
     description:
-      'Backend flash sale ticketing API. Redis stock gate, MongoDB sharded cluster via mongos, outbox and BullMQ saga. Schemas are generated from the Zod contracts in src/modules/schemas.ts and src/modules/docs/models.ts.',
+      'Backend flash sale ticketing API. Redis stock gate, MongoDB replica set, outbox and BullMQ saga. Schemas are generated from the Zod contracts in src/modules/schemas.ts and src/modules/docs/models.ts.',
   },
   servers: [{ url: '/', description: 'Current host' }],
   tags: [
@@ -625,7 +625,7 @@ export const buildOpenApiDocument = (): Record<string, unknown> => ({
     '/ready': {
       get: {
         tags: ['ops'],
-        summary: 'Readiness probe (mongos, redis, storage, queues)',
+        summary: 'Readiness probe (mongo, redis, storage, queues)',
         responses: { 200: { description: 'ready' }, 503: { description: 'degraded' } },
       },
     },

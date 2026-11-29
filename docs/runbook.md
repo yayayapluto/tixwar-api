@@ -4,17 +4,17 @@ Prosedur operasi dan recovery untuk stack development. Perintah `just` mengasums
 
 ## Operasi harian
 
-| Aksi           | Perintah                     | Catatan                                    |
-| -------------- | ---------------------------- | ------------------------------------------ |
-| Naikkan stack  | `just up`                    | `docker compose up -d --build`             |
-| Turunkan stack | `just down`                  | `docker compose down`                      |
-| Hapus volume   | `just down-volumes`          | `-v`; menghapus data Mongo/Redis/MinIO     |
-| Log proses     | `just logs`                  | api x3, worker, outbox-publisher           |
-| Cek proses     | `just ps`                    | `docker compose ps`                        |
-| Migrasi        | `just migrate`               | idempotent (koleksi, index, schema, shard) |
-| Seed           | `just seed`                  | 20 event, 60 tier, 5000 user               |
-| Health         | `curl localhost:8080/health` | liveness                                   |
-| Readiness      | `curl localhost:8080/ready`  | ping Mongo + Redis + storage + queue       |
+| Aksi           | Perintah                     | Catatan                                |
+| -------------- | ---------------------------- | -------------------------------------- |
+| Naikkan stack  | `just up`                    | `docker compose up -d --build`         |
+| Turunkan stack | `just down`                  | `docker compose down`                  |
+| Hapus volume   | `just down-volumes`          | `-v`; menghapus data Mongo/Redis/MinIO |
+| Log proses     | `just logs`                  | api x3, worker, outbox-publisher       |
+| Cek proses     | `just ps`                    | `docker compose ps`                    |
+| Migrasi        | `just migrate`               | idempotent (koleksi, index, schema)    |
+| Seed           | `just seed`                  | 20 event, 60 tier, 5000 user           |
+| Health         | `curl localhost:8080/health` | liveness                               |
+| Readiness      | `curl localhost:8080/ready`  | ping Mongo + Redis + storage + queue   |
 
 Dashboard: Grafana `http://localhost:3001` (admin/admin), Prometheus `http://localhost:9090`, Jaeger `http://localhost:16686`, Mailpit `http://localhost:8025`.
 
@@ -45,15 +45,9 @@ bun run scripts/dlq.ts replay 250   # batasi jumlah
 
 Delivery at-least-once: replay aman karena consumer dedupe lewat `processedEvents` (unique `{userId, eventId, consumer}`).
 
-## Reshard (`scripts/reshard.ts`)
+## Sharding
 
-```bash
-just reshard-dry-run             # inspeksi shard key + distribusi, tanpa eksekusi
-bun run scripts/reshard.ts --execute   # reshardCollection ke { userId: 1 }
-just verify-sharding             # verifikasi shard key + unique index + distribusi
-```
-
-`verify-sharding.ts` mengembalikan `ok: false` dan exit code 1 bila ada shard key menyimpang, unique index tidak diawali `userId`, atau distribusi bermasalah. Jangan klaim sukses hanya dari selesainya command; verifikasi jumlah dokumen dan distribusi chunk.
+Sharding dihapus (ADR 009). MongoDB berjalan sebagai single replica set `rs0`; tidak ada `mongos`, shard key, reshard, atau `verify-sharding` lagi. Bila suatu hari skala menuntut sharding, keputusan itu harus melalui ADR baru.
 
 ## Penanganan circuit breaker terbuka
 
@@ -75,7 +69,7 @@ Order yang mencapai `expiresAt` ditransisikan ke `EXPIRED` dan stoknya dilepas (
 1. Verifikasi order benar-benar `EXPIRED` (bukan `PAYMENT_QUEUED`/`PENDING_PAYMENT`):
 
    ```bash
-   # lewat mongosh terhadap mongos
+   # lewat mongosh
    mongosh 'mongodb://localhost:27017/tixwar' --eval 'db.orders.findOne({ _id: "ord_..." })'
    ```
 2. Pastikan stok sudah dilepas: cek `GET stock:{tierId}` di Redis (`redis-cli GET stock:<tierId>`) atau metrik `stock_remaining`.

@@ -7,15 +7,15 @@ Instruksi untuk agent yang bekerja di repository ini. Baca sebelum mengubah kode
 TixWar adalah backend flash-sale ticketing sebagai **modular monolith**: API, worker, dan outbox publisher adalah proses terpisah (`src/server.ts`, `src/worker.ts`, `src/outbox-publisher.ts`) yang berbagi kode dan dependensi, bukan microservices.
 
 - **Redis** = atomic stock gate + cache + rate limiter + pub/sub + lock.
-- **MongoDB** = catatan durable, native sharded melalui `mongos`, shard key `{ userId: 1 }` ranged.
+- **MongoDB** = catatan durable, single replica set `rs0` (sharding dihapus, ADR 009).
 - **BullMQ** = queue per domain (`order`, `payment`, `notification`, `webhook`, `expiry`, `dlq`).
 - **Outbox** = regular collection, polling + lease (ADR 003), delivery at-least-once.
 
-Prinsip yang tidak boleh dilanggar (PRD Lampiran A):
+Prinsip yang tidak boleh dilanggar (PRD Lampiran A, dengan amandemen ADR 009):
 
-1. Aplikasi **hanya** terhubung ke `mongos`, tidak ke shard langsung.
-2. Semua query koleksi sharded wajib menyertakan `userId`; query admin lintas user adalah scatter-gather.
-3. Unique index pada koleksi sharded diawali shard key.
+1. Aplikasi terhubung ke replica set `rs0` (service `mongo`); tidak ada `mongos` atau shard.
+2. Semua query transaksi menyertakan `userId`; query admin lintas user adalah query biasa (tidak ada scatter-gather).
+3. Unique index tetap compound seperti di `migrations/002-indexes.ts`; tidak ada lagi kewajiban diawali shard key.
 4. Transaction sesingkat mungkin; **tidak** memanggil Redis/BullMQ/MinIO/SMTP/HTTP di dalam callback transaction.
 5. Tidak menjanjikan exactly-once — at-least-once + dedupe `processedEvents`.
 6. Redis stock gate fail-closed untuk pembelian (ADR 005); cache baca fail-open.
@@ -30,7 +30,7 @@ src/
 ├── shared/                  # problem (RFC 7807), logger, ids, cursor, hash, http
 ├── middleware/              # auth, rateLimit, idempotency, metrics, validate, error, security
 ├── infra/
-│   ├── db/                  # MongoClient, collections, shard-metrics
+│   ├── db/                  # MongoClient, collections, mongo-metrics
 │   ├── redis/               # client, cache, stock (Lua), pubsub
 │   ├── queue/               # BullMQ queues
 │   ├── breaker/             # opossum registry + gateway client
@@ -55,7 +55,7 @@ just test-all       # bun test tests (butuh cluster compose untuk integration)
 just check-fix      # biome check --write .
 ```
 
-Integration test butuh cluster Compose hidup (`just up`); Docker daemon mati → integration test tidak bisa diverifikasi. Jangan mengklaim lulus bila cluster tidak jalan.
+Integration test butuh stack Compose hidup (`just up`); Docker daemon mati → integration test tidak bisa diverifikasi. Jangan mengklaim lulus bila stack tidak jalan.
 
 ## Aturan commit
 
@@ -63,7 +63,6 @@ Conventional Commits, satu commit per butir kerja. Tidak push tanpa instruksi ek
 
 ```
 feat(api-key): add create/list/revoke routes with hash-only storage
-fix(justfile): point test-sharding at integration/sharding.test.ts
 chore(ci): add GitHub Actions + Dependabot
 docs(architecture): document order + stock lua flow
 ```
@@ -76,7 +75,6 @@ docs(architecture): document order + stock lua flow
 - Jangan mengubah struktur module yang tidak terkait tugas.
 - Jangan membuat test palsu, mock yang menutupi perilaku penting, endpoint kosong, benchmark fiktif, atau klaim fitur yang belum dijalankan.
 - Jangan menerima filter/operator Mongo mentah dari input (NoSQL injection). Semua input lewat Zod strict.
-- Jangan menyimpan koneksi langsung ke shard di kode API.
 - Setiap keputusan arsitektur baru → ADR berikutnya `docs/adr/NNN-...`.
 
 ## Konvensi kode

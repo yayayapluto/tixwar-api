@@ -6,14 +6,8 @@ default:
 up:
     docker compose up -d --build
 
-up-ha:
-    docker compose --profile ha up -d --build
-
 podman-up:
     podman compose -f podman-compose.yml up -d --build
-
-podman-up-ha:
-    podman compose -f podman-compose.yml --profile ha up -d --build
 
 podman-down:
     podman compose -f podman-compose.yml down
@@ -58,9 +52,6 @@ test-integration:
 test-all:
     bun test tests
 
-test-sharding:
-    bun test tests/integration/sharding.test.ts
-
 migrate:
     bun run scripts/migrate.ts
 
@@ -69,12 +60,6 @@ seed:
 
 seed-force:
     bun run scripts/seed.ts --force
-
-verify-sharding:
-    bun run scripts/verify-sharding.ts
-
-reshard-dry-run:
-    bun run scripts/reshard.ts
 
 rebuild-stock-dry-run:
     bun run scripts/rebuild-stock.ts
