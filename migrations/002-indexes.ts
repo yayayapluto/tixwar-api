@@ -73,7 +73,7 @@ const INDEXES: Record<string, IndexDescription[]> = {
 
 export const createIndexesMigration: MigrationStep = {
   id: '002-indexes',
-  description: 'Create compound, unique and TTL indexes compatible with the userId shard key',
+  description: 'Create compound, unique and TTL indexes for a single MongoDB replica set',
   up: async (db: Db) => {
     for (const [collection, indexes] of Object.entries(INDEXES)) {
       for (const index of indexes) {

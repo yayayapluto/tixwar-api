@@ -3,7 +3,7 @@ import { parseEnv, resetEnvCache } from '../../src/config/env.ts';
 
 const baseEnv = (): Record<string, string> => ({
   NODE_ENV: 'development',
-  MONGODB_URI: 'mongodb://mongos:27017/tixwar',
+  MONGODB_URI: 'mongodb://localhost:27017/tixwar?replicaSet=rs0',
   REDIS_URL: 'redis://redis:6379',
   JWT_ACCESS_SECRET: 'a'.repeat(32),
   JWT_REFRESH_SECRET: 'b'.repeat(32),

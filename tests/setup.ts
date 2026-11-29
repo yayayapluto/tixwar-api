@@ -3,7 +3,7 @@ const TEST_DEFAULTS: Record<string, string> = {
   SERVICE_NAME: 'tixwar-test',
   PORT: '3999',
   LOG_LEVEL: 'silent',
-  MONGODB_URI: 'mongodb://localhost:27017/tixwar_test?retryWrites=true&w=majority',
+  MONGODB_URI: 'mongodb://localhost:27017/tixwar_test?replicaSet=rs0&retryWrites=true&w=majority',
   MONGODB_DATABASE: 'tixwar_test',
   MONGODB_READ_PREFERENCE: 'primary',
   REDIS_URL: 'redis://localhost:6379/1',

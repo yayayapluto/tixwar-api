@@ -199,21 +199,6 @@
       ]
     },
     {
-      "id": 12,
-      "type": "timeseries",
-      "title": "MongoDB shard documents",
-      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 24 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": {}, "overrides": [] },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum by (collection, shard) (mongodb_shard_documents)",
-          "legendFormat": "{{collection}}/{{shard}}"
-        }
-      ]
-    },
-    {
       "id": 13,
       "type": "timeseries",
       "title": "MongoDB operations by collection",

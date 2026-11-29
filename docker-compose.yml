@@ -4,7 +4,7 @@ x-api-env: &api-env
   NODE_ENV: development
   PORT: "3000"
   LOG_LEVEL: info
-  MONGODB_URI: mongodb://mongos:27017/tixwar?retryWrites=true&w=majority
+  MONGODB_URI: mongodb://mongo:27017/tixwar?replicaSet=rs0&retryWrites=true&w=majority
   MONGODB_DATABASE: tixwar
   MONGODB_READ_PREFERENCE: primary
   REDIS_URL: redis://redis:6379/0
@@ -31,8 +31,8 @@ x-api-service: &api-service
     target: runtime
   environment: *api-env
   depends_on:
-    mongos:
-      condition: service_started
+    mongo:
+      condition: service_healthy
     redis:
       condition: service_healthy
     mongo-init:
@@ -46,182 +46,12 @@ x-api-service: &api-service
     start_period: 20s
 
 services:
-  mongo-config-1:
+  mongo:
     image: mongo:7.0
     command:
-      [
-        "mongod",
-        "--configsvr",
-        "--replSet",
-        "cfg",
-        "--port",
-        "27019",
-        "--dbpath",
-        "/data/db",
-        "--bind_ip_all",
-      ]
-    volumes: [mongo-config-1-data:/data/db]
-    healthcheck:
-      test: ["CMD", "mongosh", "--port", "27019", "--quiet", "--eval", "db.adminCommand('ping').ok"]
-      interval: 5s
-      timeout: 5s
-      retries: 30
-
-  mongo-config-2:
-    image: mongo:7.0
-    command:
-      [
-        "mongod",
-        "--configsvr",
-        "--replSet",
-        "cfg",
-        "--port",
-        "27019",
-        "--dbpath",
-        "/data/db",
-        "--bind_ip_all",
-      ]
-    volumes: [mongo-config-2-data:/data/db]
-
-  mongo-config-3:
-    image: mongo:7.0
-    command:
-      [
-        "mongod",
-        "--configsvr",
-        "--replSet",
-        "cfg",
-        "--port",
-        "27019",
-        "--dbpath",
-        "/data/db",
-        "--bind_ip_all",
-      ]
-    volumes: [mongo-config-3-data:/data/db]
-
-  mongo-shard-0:
-    image: mongo:7.0
-    command:
-      [
-        "mongod",
-        "--shardsvr",
-        "--replSet",
-        "shard0",
-        "--port",
-        "27018",
-        "--dbpath",
-        "/data/db",
-        "--bind_ip_all",
-      ]
-    volumes: [mongo-shard-0-data:/data/db]
-    healthcheck:
-      test: ["CMD", "mongosh", "--port", "27018", "--quiet", "--eval", "db.adminCommand('ping').ok"]
-      interval: 5s
-      timeout: 5s
-      retries: 30
-
-  mongo-shard-1:
-    image: mongo:7.0
-    command:
-      [
-        "mongod",
-        "--shardsvr",
-        "--replSet",
-        "shard1",
-        "--port",
-        "27018",
-        "--dbpath",
-        "/data/db",
-        "--bind_ip_all",
-      ]
-    volumes: [mongo-shard-1-data:/data/db]
-
-  mongo-shard-2:
-    image: mongo:7.0
-    command:
-      [
-        "mongod",
-        "--shardsvr",
-        "--replSet",
-        "shard2",
-        "--port",
-        "27018",
-        "--dbpath",
-        "/data/db",
-        "--bind_ip_all",
-      ]
-    volumes: [mongo-shard-2-data:/data/db]
-
-  mongo-shard-0-ha:
-    profiles: ["ha"]
-    image: mongo:7.0
-    command:
-      [
-        "mongod",
-        "--shardsvr",
-        "--replSet",
-        "shard0",
-        "--port",
-        "27018",
-        "--dbpath",
-        "/data/db",
-        "--bind_ip_all",
-      ]
-    volumes: [mongo-shard-0-ha-data:/data/db]
-
-  mongo-shard-1-ha:
-    profiles: ["ha"]
-    image: mongo:7.0
-    command:
-      [
-        "mongod",
-        "--shardsvr",
-        "--replSet",
-        "shard1",
-        "--port",
-        "27018",
-        "--dbpath",
-        "/data/db",
-        "--bind_ip_all",
-      ]
-    volumes: [mongo-shard-1-ha-data:/data/db]
-
-  mongo-shard-2-ha:
-    profiles: ["ha"]
-    image: mongo:7.0
-    command:
-      [
-        "mongod",
-        "--shardsvr",
-        "--replSet",
-        "shard2",
-        "--port",
-        "27018",
-        "--dbpath",
-        "/data/db",
-        "--bind_ip_all",
-      ]
-    volumes: [mongo-shard-2-ha-data:/data/db]
-
-  mongos:
-    image: mongo:7.0
-    command:
-      [
-        "mongos",
-        "--configdb",
-        "cfg/mongo-config-1:27019,mongo-config-2:27019,mongo-config-3:27019",
-        "--port",
-        "27017",
-        "--bind_ip_all",
-      ]
+      ["mongod", "--replSet", "rs0", "--port", "27017", "--dbpath", "/data/db", "--bind_ip_all"]
     ports: ["27017:27017"]
-    depends_on:
-      - mongo-config-1
-      - mongo-config-2
-      - mongo-config-3
-      - mongo-shard-0
-      - mongo-shard-1
-      - mongo-shard-2
+    volumes: [mongo-data:/data/db]
     healthcheck:
       test: ["CMD", "mongosh", "--port", "27017", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 5s
@@ -231,28 +61,10 @@ services:
   mongo-init:
     image: mongo:7.0
     volumes:
-      - ./docker/mongo/init-shard.sh:/scripts/init-shard.sh:ro
-    entrypoint: ["bash", "/scripts/init-shard.sh"]
-    environment:
-      MONGOS_HOST: mongos
-      CONFIG_SET: cfg
-      SHARDS: shard0,shard1,shard2
-      SHARD_DB: tixwar
-      HA_MEMBERS: mongo-shard-0-ha,mongo-shard-1-ha,mongo-shard-2-ha
+      - ./docker/mongo/init-replica.sh:/scripts/init-replica.sh:ro
+    entrypoint: ["bash", "/scripts/init-replica.sh"]
     depends_on:
-      mongos:
-        condition: service_started
-      mongo-shard-0:
-        condition: service_started
-      mongo-shard-1:
-        condition: service_started
-      mongo-shard-2:
-        condition: service_started
-      mongo-config-1:
-        condition: service_started
-      mongo-config-2:
-        condition: service_started
-      mongo-config-3:
+      mongo:
         condition: service_started
     restart: "no"
 
@@ -393,22 +205,14 @@ services:
 
   mongodb-exporter:
     image: percona/mongodb_exporter:0.43.1
-    command: ["--mongodb.uri=mongodb://mongos:27017", "--collect-all", "--discovering-mode"]
+    command: ["--mongodb.uri=mongodb://mongo:27017", "--collect-all", "--discovering-mode"]
     depends_on:
-      mongos:
+      mongo:
         condition: service_started
     ports: ["9216:9216"]
 
 volumes:
-  mongo-config-1-data:
-  mongo-config-2-data:
-  mongo-config-3-data:
-  mongo-shard-0-data:
-  mongo-shard-1-data:
-  mongo-shard-2-data:
-  mongo-shard-0-ha-data:
-  mongo-shard-1-ha-data:
-  mongo-shard-2-ha-data:
+  mongo-data:
   redis-data:
   minio-data:
   grafana-data:

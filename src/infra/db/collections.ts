@@ -18,27 +18,6 @@ import type {
   WebhookEndpointDoc,
 } from './types.ts';
 
-export const SHARDED_COLLECTIONS = [
-  'orders',
-  'payments',
-  'tickets',
-  'outboxEvents',
-  'processedEvents',
-  'auditLogs',
-] as const;
-
-export const UNSHARDED_COLLECTIONS = [
-  'users',
-  'refreshTokens',
-  'passwordResetTokens',
-  'apiKeys',
-  'events',
-  'ticketTiers',
-  'webhookEndpoints',
-  'idempotencyKeys',
-  'eventStats',
-] as const;
-
 export const COLLECTIONS = {
   users: 'users',
   refreshTokens: 'refreshTokens',

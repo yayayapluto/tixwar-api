@@ -55,7 +55,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "MongoDB exporter cannot reach mongos"
+          summary: "MongoDB exporter cannot reach mongo"
 
       - alert: ApiDown
         expr: up{job="api"} == 0

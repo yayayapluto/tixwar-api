@@ -154,16 +154,25 @@ describe('debug endpoints', () => {
     stream.controller.abort();
   }, 60_000);
 
-  it('rejects debug access without the admin debug token', async () => {
+  it('allows admin JWT without x-debug-token, rejects unauthenticated and non-admin access', async () => {
     const admin = await harness.container.collections.users.findOne({ role: 'admin' });
     const token = await harness.container.tokens.signAccessToken({
       userId: admin?._id ?? 'usr_test_admin',
       role: 'admin',
     });
-    const noToken = await fetch(`${harness.baseUrl}/debug/stream`, {
+    // x-debug-token enforcement was dropped in 7e16eae: the admin JWT is the
+    // only gate now, so an admin JWT without the header must open the stream.
+    const adminController = new AbortController();
+    const adminStream = await fetch(`${harness.baseUrl}/debug/stream`, {
       headers: { authorization: `Bearer ${token}` },
+      signal: adminController.signal,
     });
-    expect(noToken.status).toBe(401);
+    expect(adminStream.status).toBe(200);
+    adminController.abort();
+    await adminStream.body?.cancel().catch(() => undefined);
+
+    const unauthenticated = await fetch(`${harness.baseUrl}/debug/stream`);
+    expect(unauthenticated.status).toBe(401);
 
     const user = await seedUser(harness.container, 603);
     const nonAdmin = await fetch(`${harness.baseUrl}/debug/stream`, {

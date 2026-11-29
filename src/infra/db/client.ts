@@ -185,38 +185,6 @@ export const pingMongo = async (client: MongoClient): Promise<boolean> => {
   }
 };
 
-export interface ShardDistributionEntry {
-  collection: string;
-  shard: string;
-  count: number;
-}
-
-export const collectShardDistribution = async (
-  db: Db,
-  collections: string[],
-): Promise<ShardDistributionEntry[]> => {
-  const entries: ShardDistributionEntry[] = [];
-  for (const collection of collections) {
-    try {
-      const stats = await db
-        .collection(collection)
-        .aggregate<{ shard: string; count: number }>([
-          { $collStats: { storageStats: {} } },
-          { $group: { _id: '$shard', count: { $sum: '$storageStats.count' } } },
-          { $project: { _id: 0, shard: '$_id', count: 1 } },
-        ])
-        .toArray();
-      for (const entry of stats) {
-        if (!entry.shard) continue;
-        entries.push({ collection, shard: entry.shard, count: entry.count });
-      }
-    } catch (error) {
-      logger.debug({ err: error, collection }, 'shard distribution unavailable for collection');
-    }
-  }
-  return entries;
-};
-
 export const collectServerConnections = async (db: Db): Promise<Record<string, number>> => {
   try {
     const status: Document = await db.admin().command({ serverStatus: 1 });
@@ -256,26 +224,4 @@ export const collectReplicaStatus = async (db: Db): Promise<ReplicaMemberStatus[
   } catch {
     return [];
   }
-};
-
-export const listShards = async (db: Db): Promise<string[]> => {
-  try {
-    const result: Document = await db.admin().command({ listShards: 1 });
-    const shards = Array.isArray(result.shards) ? (result.shards as Document[]) : [];
-    return shards.map((shard) => String(shard._id ?? 'unknown'));
-  } catch {
-    return [];
-  }
-};
-
-export const getCollectionShardKey = async (
-  db: Db,
-  collection: string,
-): Promise<Document | null> => {
-  const entry = await db.client
-    .db('config')
-    .collection<{ _id: string; key?: Document; dropped?: boolean }>('collections')
-    .findOne({ _id: `${db.databaseName}.${collection}`, dropped: { $ne: true } });
-  const key = entry?.key;
-  return typeof key === 'object' && key !== null ? (key as Document) : null;
 };

@@ -125,15 +125,8 @@ export const mongodbOperationDuration = new Histogram({
 
 export const mongodbServerConnections = new Gauge({
   name: 'mongodb_server_connections',
-  help: 'MongoDB server connections reported by serverStatus on mongos',
+  help: 'MongoDB server connections reported by serverStatus',
   labelNames: ['state'] as const,
-  registers: [registry],
-});
-
-export const mongodbShardDocuments = new Gauge({
-  name: 'mongodb_shard_documents',
-  help: 'Documents per shard for sharded collections, from mongos $collStats',
-  labelNames: ['collection', 'shard'] as const,
   registers: [registry],
 });
 
@@ -146,7 +139,7 @@ export const replicaSetMemberState = new Gauge({
 
 export const replicaHealthGauge = new Gauge({
   name: 'mongodb_replica_healthy',
-  help: 'Replica set has a healthy primary reachable through mongos (1/0)',
+  help: 'Replica set has a healthy primary (1/0)',
   labelNames: ['set'] as const,
   registers: [registry],
 });
@@ -213,7 +206,6 @@ export const metrics = {
   mongodbOperationsTotal,
   mongodbOperationDuration,
   mongodbServerConnections,
-  mongodbShardDocuments,
   replicaSetMemberState,
   replicaHealthGauge,
   stockReconcileDrift,

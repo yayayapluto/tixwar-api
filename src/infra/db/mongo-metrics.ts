@@ -1,15 +1,9 @@
 import type { Container } from '../../bootstrap.ts';
 import { createLogger } from '../../shared/logger.ts';
 import { metrics } from '../metrics/registry.ts';
-import {
-  collectReplicaStatus,
-  collectServerConnections,
-  collectShardDistribution,
-  listShards,
-} from './client.ts';
-import { SHARDED_COLLECTIONS } from './collections.ts';
+import { collectReplicaStatus, collectServerConnections } from './client.ts';
 
-const logger = createLogger('shard-metrics');
+const logger = createLogger('mongo-metrics');
 
 const sleep = (ms: number): Promise<void> => {
   const { promise, resolve } = Promise.withResolvers<void>();
@@ -17,15 +11,7 @@ const sleep = (ms: number): Promise<void> => {
   return promise;
 };
 
-export const collectShardMetrics = async (container: Container): Promise<void> => {
-  const distribution = await collectShardDistribution(container.mongo.db, [...SHARDED_COLLECTIONS]);
-  for (const entry of distribution) {
-    metrics.mongodbShardDocuments.set(
-      { collection: entry.collection, shard: entry.shard },
-      entry.count,
-    );
-  }
-
+export const collectMongoMetrics = async (container: Container): Promise<void> => {
   const connections = await collectServerConnections(container.mongo.db);
   for (const [state, value] of Object.entries(connections)) {
     metrics.mongodbServerConnections.set({ state }, value);
@@ -37,11 +23,10 @@ export const collectShardMetrics = async (container: Container): Promise<void> =
     metrics.replicaHealthGauge.set({ set: member.set }, member.healthy ? 1 : 0);
   }
 
-  const shards = await listShards(container.mongo.db);
-  logger.debug({ shards, entries: distribution.length }, 'shard metrics collected');
+  logger.debug({ members: members.length }, 'mongo metrics collected');
 };
 
-export const startShardMetricsLoop = (
+export const startMongoMetricsLoop = (
   container: Container,
   signal: AbortSignal,
 ): (() => Promise<void>) => {
@@ -52,9 +37,9 @@ export const startShardMetricsLoop = (
   const loop = async (): Promise<void> => {
     while (!signal.aborted && !stopped) {
       try {
-        await collectShardMetrics(container);
+        await collectMongoMetrics(container);
       } catch (error) {
-        logger.debug({ err: error }, 'shard metrics collection failed');
+        logger.debug({ err: error }, 'mongo metrics collection failed');
       }
       await sleep(15_000);
     }

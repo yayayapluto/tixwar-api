@@ -13,13 +13,9 @@ flowchart TB
   A1 --> R[(Redis)]
   A2 --> R
   A3 --> R
-  A1 --> M[Mongos]
+  A1 --> M[(MongoDB Replica Set rs0)]
   A2 --> M
   A3 --> M
-  M --> CFG[Config Server Replica Set]
-  M --> S0[Shard 0 Replica Set]
-  M --> S1[Shard 1 Replica Set]
-  M --> S2[Shard 2 Replica Set]
   PUB[Outbox Publisher] --> M
   PUB --> Q[BullMQ / Redis]
   Q --> W[Worker Processes]
@@ -37,16 +33,16 @@ flowchart TB
 
 ### C4 container
 
-| Container           | Teknologi                      | Tanggung jawab                                                                  |
-| ------------------- | ------------------------------ | ------------------------------------------------------------------------------- |
-| `api-1..3`          | Express 5 di Bun               | HTTP stateless; auth, browse (cache), order (Lua reserve), pay, tickets, SSE.   |
-| `worker`            | BullMQ di Bun                  | Konsumsi job: order, payment, notification, webhook, expiry; saga + kompensasi. |
-| `outbox-publisher`  | Bun                            | Polling outbox Mongo → enqueue BullMQ dengan lease (ADR 003).                   |
-| `mock-gateway`      | Express di Bun                 | Simulasi payment gateway; `/toggle-fail`, `/latency`, `/charge`.                |
-| `redis`             | Redis 7 (AOF)                  | Stock gate, cache, rate limiter, pub/sub, lock, idempotency fast path.          |
-| `mongos` + shard RS | MongoDB 7                      | Catatan durable, native sharding `{ userId: 1 }`.                               |
-| `minio`             | S3-compatible                  | Objek QR ticket; presigned URL.                                                 |
-| Observability       | Prometheus/Grafana/Loki/Jaeger | Metrik, log, trace.                                                             |
+| Container          | Teknologi                      | Tanggung jawab                                                                  |
+| ------------------ | ------------------------------ | ------------------------------------------------------------------------------- |
+| `api-1..3`         | Express 5 di Bun               | HTTP stateless; auth, browse (cache), order (Lua reserve), pay, tickets, SSE.   |
+| `worker`           | BullMQ di Bun                  | Konsumsi job: order, payment, notification, webhook, expiry; saga + kompensasi. |
+| `outbox-publisher` | Bun                            | Polling outbox Mongo → enqueue BullMQ dengan lease (ADR 003).                   |
+| `mock-gateway`     | Express di Bun                 | Simulasi payment gateway; `/toggle-fail`, `/latency`, `/charge`.                |
+| `redis`            | Redis 7 (AOF)                  | Stock gate, cache, rate limiter, pub/sub, lock, idempotency fast path.          |
+| `mongo` (rs0)      | MongoDB 7                      | Catatan durable, single replica set (transaksi multi-dokumen tetap jalan).      |
+| `minio`            | S3-compatible                  | Objek QR ticket; presigned URL.                                                 |
+| Observability      | Prometheus/Grafana/Loki/Jaeger | Metrik, log, trace.                                                             |
 
 ## 2. Alur order + stok Lua
 
@@ -57,7 +53,7 @@ sequenceDiagram
   participant C as Client
   participant A as API (Express)
   participant R as Redis (Lua)
-  participant M as Mongos
+  participant M as MongoDB
   participant O as Outbox Publisher
   participant Q as BullMQ
   participant W as Worker
@@ -70,7 +66,7 @@ sequenceDiagram
     A-->>C: 409 / 403
   else ok
     R-->>A: {1, remaining}
-    A->>M: transaction (shard userId): insert order + outbox order.created
+    A->>M: transaction: insert order + outbox order.created
     alt transaction fails
       A->>R: release (kompensasi, idempotent)
       A-->>C: 500
@@ -113,7 +109,7 @@ sequenceDiagram
   W->>G: /charge (circuit breaker)
   alt gateway ok
     G-->>W: SUCCEEDED
-    W->>W: payment.succeeded + order.paid (transaction shard)
+    W->>W: payment.succeeded + order.paid (transaction)
     W->>W: order.paid -> ticket + QR MinIO -> order.confirmed
   else gateway down / breaker open
     W->>W: retry exponential backoff (order PAYMENT_QUEUED)
@@ -122,14 +118,14 @@ sequenceDiagram
 
 Tipe event: `order.created`, `order.paid`, `order.confirmed`, `order.expired`, `order.cancelled`, `payment.requested`, `payment.succeeded`, `payment.failed`, `stock.released`, `notification.email`, `webhook.deliver`.
 
-## 4. Sharding
+## 4. MongoDB replica set (sharding dihapus)
 
-- Shard key baseline `{ userId: 1 }` ranged untuk `orders`, `payments`, `tickets`, `outboxEvents`, `processedEvents`, `auditLogs` (ADR 004).
-- `userId` = `usr_` + UUIDv4 (acak, non-sekuensial) → insert tersebar, bukan menumpuk di ujung rentang.
-- Unique index koleksi sharded diawali `userId`: `orders {userId,_id}`, `tickets {userId,_id}` + `{userId,code}`, `processedEvents {userId,eventId,consumer}`, dst.
-- `users`, `events`, `ticketTiers`, `idempotencyKeys`, `apiKeys`, `refreshTokens`, `webhookEndpoints`, `eventStats` **unsharded** (unique global sederhana).
-- Semua query transaksi menyertakan `userId` → `SINGLE_SHARD`; query admin lintas user → scatter-gather (`SHARD_MERGE`).
-- `scripts/reshard.ts` dry-run default, `--execute` untuk `reshardCollection`. `scripts/verify-sharding.ts` memeriksa shard key, prefix unique index, distribusi.
+Sharding dihapus (ADR 009, menggantikan ADR 004). MongoDB berjalan sebagai single replica set `rs0` (`docker-compose.yml` service `mongo` + `mongo-init` yang menjalankan `rs.initiate()`), bukan sharded cluster: tidak ada `mongos`, config server, shard key, reshard, atau `verify-sharding`.
+
+- `userId` = `usr_` + UUIDv4 (acak, non-sekuensial), tetap dipakai sebagai pemilik data per user di semua query transaksi.
+- Unique index tetap compound seperti sebelumnya (`orders {userId,_id}`, `tickets {userId,_id}` + `{userId,code}`, `processedEvents {userId,eventId,consumer}`), sekarang tanpa kewajiban diawali shard key.
+- Transaksi multi-dokumen tetap jalan karena replica set, bukan standalone. Query admin lintas user tidak lagi scatter-gather, hanya query biasa.
+- Trade-off yang diterima: tidak ada scale horizontal; bila traffic menuntutnya, scale vertikal dulu, sharding hanya lewat ADR baru.
 
 ## 5. Cache
 

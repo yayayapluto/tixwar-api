@@ -3,6 +3,8 @@
 Dokumen ini mencatat posisi implementasi terhadap `docs/PRD.md`.
 Pembaruan terakhir: 15 November 2026, branch `dev`, kontrak OpenAPI dan tipe klien ditambahkan.
 
+Pembaruan 29 November 2026, branch `feat/remove-sharding`: sharding dihapus (ADR 009). MongoDB kini single replica set `rs0`; `scripts/reshard.ts`, `scripts/verify-sharding.ts`, `tests/integration/sharding.test.ts`, dan profil `ha` dihapus. Catatan verifikasi lama di bawah ini masih merujuk cluster sharded dan tetap berlaku sebagai riwayat.
+
 ## Ringkasan
 
 - Backend flash sale berjalan sebagai modular monolith: API, worker, dan outbox publisher terpisah.

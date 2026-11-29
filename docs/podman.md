@@ -76,7 +76,6 @@ Jaeger `http://localhost:16686`, Mailpit `http://localhost:8025`.
 | Promtail               | Jalan, baca log via `/var/run/docker.sock` | **Dihilangkan** — socket Docker tidak ada di bawah Podman; Loki tetap jalan dan menerima push, tapi perlu shipper lain (Promtail dengan static file target / journald) kalau butuh log shipping |
 | `minio` `user: root`   | Root di host (dalam container)             | Root di dalam user namespace container saja, dipetakan ke UID host yang tidak privileged                                                                                                        |
 | Port publish           | Bebas                                      | Semua port di file ini `>= 1025`, jadi binding rootless jalan                                                                                                                                   |
-| Profil `ha`            | `docker compose --profile ha up`           | `podman compose --profile ha up` (secondary tiap shard, sama seperti Docker)                                                                                                                    |
 
 Catatan lain:
 
@@ -84,8 +83,8 @@ Catatan lain:
   tidak memakai label `:z`. Bila Podman menolak mount dengan error
   permission, tambahkan `:z` pada mount tersebut (misal
   `./docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro,z`).
-- **Beban resource sama beratnya** dengan Docker: cluster sharded penuh
-  (3 configsvr + 3 shard + mongos + 3 API + worker + observability).
+- **Beban resource lebih ringan** daripada cluster sharded lama:
+  satu MongoDB replica set `rs0` + 3 API + worker + observability.
   Di mesin kecil, pertimbangkan menjalankan stack minimal secara native
   (lihat runbook infra) daripada cluster penuh.
 - **Test integrasi** (`just test-integration`) butuh cluster hidup;

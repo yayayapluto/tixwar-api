@@ -3,7 +3,7 @@ import './infra/sentry.ts';
 import { createApp } from './app.ts';
 import { createContainer } from './bootstrap.ts';
 import { getEnv } from './config/env.ts';
-import { startShardMetricsLoop } from './infra/db/shard-metrics.ts';
+import { startMongoMetricsLoop } from './infra/db/mongo-metrics.ts';
 import { stopTracing } from './infra/tracing.ts';
 import { startPrewarmLoop } from './modules/stock/prewarm.ts';
 import { startReconcileLoop } from './modules/stock/reconcile.ts';
@@ -23,7 +23,7 @@ const main = async (): Promise<void> => {
   const abort = new AbortController();
   const stopReconcile = startReconcileLoop(container, abort.signal);
   const stopPrewarm = startPrewarmLoop(container, abort.signal);
-  const stopShardMetrics = startShardMetricsLoop(container, abort.signal);
+  const stopMongoMetrics = startMongoMetricsLoop(container, abort.signal);
 
   let shuttingDown = false;
   const shutdown = async (signal: string): Promise<void> => {
@@ -31,7 +31,7 @@ const main = async (): Promise<void> => {
     shuttingDown = true;
     logger.info({ signal }, 'graceful shutdown started');
     abort.abort();
-    await Promise.allSettled([stopReconcile(), stopPrewarm(), stopShardMetrics()]);
+    await Promise.allSettled([stopReconcile(), stopPrewarm(), stopMongoMetrics()]);
 
     await new Promise<void>((resolve) => {
       server.close(() => resolve());
