@@ -360,6 +360,10 @@ export const debugLoadSchema = z
     concurrency: z.number().int().min(1).max(200).default(20),
     requests: z.number().int().min(1).max(5000).default(100),
     quantity: z.number().int().min(1).max(10).default(1),
+    // Client-generated id so the web can poll GET /debug/load/progress/:runId
+    // while the run is in flight. Optional: without it the server request id
+    // is the progress key instead.
+    runId: z.string().min(1).max(64).optional(),
   })
   .strict();
 

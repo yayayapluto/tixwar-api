@@ -282,6 +282,25 @@ export const chaosStateSchema = z
   })
   .strict();
 
+export const loadProgressSchema = z
+  .object({
+    runId: z.string(),
+    scenario: z.enum(['single', 'crowd', 'abuse']),
+    requests: z.number().int(),
+    concurrency: z.number().int(),
+    completed: z.number().int(),
+    succeeded: z.number().int(),
+    conflicts: z.number().int(),
+    rateLimited: z.number().int(),
+    failed: z.number().int(),
+    other: z.number().int(),
+    done: z.boolean(),
+    durationMs: z.number().int(),
+    requestsPerSecond: z.number(),
+    p95Ms: z.number().int(),
+  })
+  .strict();
+
 export const chaosTargetStateSchema = z
   .object({
     target: z.enum(['redis', 'mongo', 'worker', 'gateway']),

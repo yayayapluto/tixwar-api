@@ -31,6 +31,7 @@ import {
   eventSchema,
   eventStatsSchema,
   linksSchema,
+  loadProgressSchema,
   messageResultSchema,
   metaSchema,
   orderCancelResultSchema,
@@ -207,6 +208,7 @@ const responseComponents = {
   WebhookCreated: toJson(webhookCreatedSchema),
   ChaosState: toJson(chaosStateSchema),
   ChaosStateOverview: toJson(chaosStateOverviewSchema),
+  LoadProgress: toJson(loadProgressSchema),
 };
 
 export const buildOpenApiDocument = (): Record<string, unknown> => ({
@@ -654,6 +656,25 @@ export const buildOpenApiDocument = (): Record<string, unknown> => ({
         security: [{ bearerAuth: [] }],
         requestBody: jsonBody('DebugLoadRequest'),
         responses: { 200: { description: 'Summary' }, ...problemResponses([400, 401, 403]) },
+      },
+    },
+    '/debug/load/progress/{runId}': {
+      get: {
+        tags: ['debug'],
+        summary: 'Live progress of a load run (admin + DEBUG_ENABLED)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'runId',
+            in: 'path',
+            required: true,
+            schema: { type: 'string' },
+          },
+        ],
+        responses: {
+          200: jsonResponse('Load progress', envelopeOf(ref('LoadProgress'))),
+          ...problemResponses([401, 403, 404]),
+        },
       },
     },
     '/debug/chaos': {

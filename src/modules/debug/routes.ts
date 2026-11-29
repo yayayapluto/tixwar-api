@@ -5,6 +5,7 @@ import { requireDebugAccess } from '../../middleware/auth.ts';
 import { validate, validated } from '../../middleware/validate.ts';
 import { buildEnvelope } from '../../shared/http.ts';
 import { pathParam } from '../../shared/request.ts';
+import { notFound } from '../../shared/problem.ts';
 import {
   type DebugChaosInput,
   type DebugLoadInput,
@@ -12,7 +13,7 @@ import {
   debugLoadSchema,
 } from '../schemas.ts';
 import { applyChaos, getChaosState } from './chaos.ts';
-import { runLoadScenario } from './load.ts';
+import { getLoadProgress, runLoadScenario } from './load.ts';
 
 export const createDebugRouter = (deps: AppDeps, auth: RequestHandler): Router => {
   const router = Router();
@@ -43,6 +44,19 @@ export const createDebugRouter = (deps: AppDeps, auth: RequestHandler): Router =
       const body = validated<DebugLoadInput>(req, 'body');
       const summary = await runLoadScenario(deps, body, req.requestId);
       res.json(buildEnvelope({ data: summary, self: '/debug/load', limit: 1 }));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/load/progress/:runId', ...guard, async (req, res, next) => {
+    try {
+      const runId = pathParam(req, 'runId');
+      const progress = getLoadProgress(runId);
+      if (!progress) throw notFound('Load run not found');
+      res.json(
+        buildEnvelope({ data: progress, self: `/debug/load/progress/${runId}`, limit: 1 }),
+      );
     } catch (error) {
       next(error);
     }
