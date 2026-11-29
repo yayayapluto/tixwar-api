@@ -82,6 +82,7 @@ export interface components {
       "concurrency"?: number;
       "requests"?: number;
       "quantity"?: number;
+      "runId"?: string;
     };
     "DebugChaosRequest": {
       "target": "gateway" | "worker" | "redis" | "mongo";
@@ -357,6 +358,22 @@ export interface components {
           "action": "fail" | "latency" | null;
           "detail": Record<string, unknown>;
         }>;
+    };
+    "LoadProgress": {
+      "runId": string;
+      "scenario": "single" | "crowd" | "abuse";
+      "requests": number;
+      "concurrency": number;
+      "completed": number;
+      "succeeded": number;
+      "conflicts": number;
+      "rateLimited": number;
+      "failed": number;
+      "other": number;
+      "done": boolean;
+      "durationMs": number;
+      "requestsPerSecond": number;
+      "p95Ms": number;
     };
   };
 }
@@ -768,6 +785,20 @@ export interface paths {
         "400": components["schemas"]["Problem"];
         "401": components["schemas"]["Problem"];
         "403": components["schemas"]["Problem"];
+      };
+    };
+  };
+  "/debug/load/progress/{runId}": {
+    get: {
+      responses: {
+        "200": {
+          "data": components["schemas"]["LoadProgress"];
+          "meta": components["schemas"]["Meta"];
+          "links": components["schemas"]["Links"];
+        };
+        "401": components["schemas"]["Problem"];
+        "403": components["schemas"]["Problem"];
+        "404": components["schemas"]["Problem"];
       };
     };
   };

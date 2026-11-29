@@ -28,6 +28,51 @@ const percentile = (values: number[], ratio: number): number => {
   return sorted[Math.max(0, index)]!;
 };
 
+// Live progress of an in-flight (or just finished) load run, polled by the
+// web monitor via GET /debug/load/progress/:runId. Kept in memory only and
+// dropped a few minutes after the run, so a run id is never a durable record.
+export interface LoadProgress {
+  runId: string;
+  scenario: DebugLoadInput['scenario'];
+  requests: number;
+  concurrency: number;
+  completed: number;
+  succeeded: number;
+  conflicts: number;
+  rateLimited: number;
+  failed: number;
+  other: number;
+  done: boolean;
+  durationMs: number;
+  requestsPerSecond: number;
+  p95Ms: number;
+}
+
+const progressByRun = new Map<string, LoadProgress>();
+const PROGRESS_TTL_MS = 5 * 60_000;
+
+export function getLoadProgress(runId: string): LoadProgress | undefined {
+  return progressByRun.get(runId);
+}
+
+function trackProgress(progress: LoadProgress): void {
+  progressByRun.set(progress.runId, progress);
+  setTimeout(() => {
+    if (progressByRun.get(progress.runId) === progress) progressByRun.delete(progress.runId);
+  }, PROGRESS_TTL_MS).unref();
+}
+
+type Outcome = 'succeeded' | 'conflicts' | 'rateLimited' | 'failed' | 'other';
+
+function bumpProgress(progress: LoadProgress, outcome: Outcome, startedAt: number): void {
+  progress.completed += 1;
+  progress[outcome] += 1;
+  progress.durationMs = Date.now() - startedAt;
+  progress.requestsPerSecond = Number(
+    (progress.completed / (progress.durationMs / 1000 || 1)).toFixed(2),
+  );
+}
+
 const postOrder = async (input: {
   baseUrl: string;
   token: string;
@@ -62,15 +107,46 @@ export const runLoadScenario = async (
   if (input.scenario === 'abuse') {
     const ip = `198.51.100.${Math.floor(Math.random() * 200) + 1}`;
     const startedAt = Date.now();
+    const progress: LoadProgress = {
+      runId: input.runId ?? requestId,
+      scenario: 'abuse',
+      requests: input.requests,
+      concurrency: input.concurrency,
+      completed: 0,
+      succeeded: 0,
+      conflicts: 0,
+      rateLimited: 0,
+      failed: 0,
+      other: 0,
+      done: false,
+      durationMs: 0,
+      requestsPerSecond: 0,
+      p95Ms: 0,
+    };
+    trackProgress(progress);
     const responses = await Promise.all(
       Array.from({ length: input.requests }, async () => {
         const response = await fetch(`${deps.selfBaseUrl}/v1/events?limit=5`, {
           headers: { 'x-forwarded-for': ip },
         });
+        bumpProgress(
+          progress,
+          response.status === 200
+            ? 'succeeded'
+            : response.status === 429
+              ? 'rateLimited'
+              : response.status >= 500
+                ? 'failed'
+                : 'other',
+          startedAt,
+        );
         return response.status;
       }),
     );
     const durationMs = Date.now() - startedAt;
+    progress.done = true;
+    progress.durationMs = durationMs;
+    progress.requestsPerSecond = Number((input.requests / (durationMs / 1000 || 1)).toFixed(2));
     return {
       scenario: 'abuse',
       requests: input.requests,
@@ -108,6 +184,24 @@ export const runLoadScenario = async (
   let rateLimited = 0;
   let failed = 0;
   let other = 0;
+  const runStartedAt = Date.now();
+  const progress: LoadProgress = {
+    runId: input.runId ?? requestId,
+    scenario: input.scenario,
+    requests: input.requests,
+    concurrency: input.concurrency,
+    completed: 0,
+    succeeded: 0,
+    conflicts: 0,
+    rateLimited: 0,
+    failed: 0,
+    other: 0,
+    done: false,
+    durationMs: 0,
+    requestsPerSecond: 0,
+    p95Ms: 0,
+  };
+  trackProgress(progress);
 
   const runOne = async (index: number): Promise<void> => {
     const userId = userIds[index % userIds.length]!;
@@ -121,26 +215,32 @@ export const runLoadScenario = async (
       idempotencyKey: `debug-${requestId}-${index}`,
     });
     durations.push(Date.now() - startedAt);
-    if (response.status === 201) succeeded += 1;
-    else if (response.status === 429) rateLimited += 1;
-    else if (response.status === 409 || response.status === 403) {
+    if (response.status === 201) {
+      succeeded += 1;
+      bumpProgress(progress, 'succeeded', runStartedAt);
+    } else if (response.status === 429) {
+      rateLimited += 1;
+      bumpProgress(progress, 'rateLimited', runStartedAt);
+    } else if (response.status === 409 || response.status === 403) {
       conflicts += 1;
+      bumpProgress(progress, 'conflicts', runStartedAt);
       if (sampleErrors.length < 5) {
         const body = response.body as { code?: string } | null;
         sampleErrors.push({ status: response.status, code: body?.code ?? 'UNKNOWN' });
       }
     } else if (response.status >= 500) {
       failed += 1;
+      bumpProgress(progress, 'failed', runStartedAt);
       if (sampleErrors.length < 5) {
         const body = response.body as { code?: string } | null;
         sampleErrors.push({ status: response.status, code: body?.code ?? 'UNKNOWN' });
       }
     } else {
       other += 1;
+      bumpProgress(progress, 'other', runStartedAt);
     }
   };
 
-  const startedAt = Date.now();
   let cursor = 0;
   const workers = Array.from({ length: Math.min(input.concurrency, input.requests) }, async () => {
     while (cursor < input.requests) {
@@ -150,7 +250,11 @@ export const runLoadScenario = async (
     }
   });
   await Promise.all(workers);
-  const durationMs = Date.now() - startedAt;
+  const durationMs = Date.now() - runStartedAt;
+  progress.done = true;
+  progress.durationMs = durationMs;
+  progress.requestsPerSecond = Number((input.requests / (durationMs / 1000 || 1)).toFixed(2));
+  progress.p95Ms = Math.round(percentile(durations, 0.95));
 
   const summary: LoadSummary = {
     scenario: input.scenario,
