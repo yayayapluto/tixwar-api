@@ -332,6 +332,7 @@ stateDiagram-v2
 | `GET /metrics`                      | Internal                    | Prometheus metrics                                                                      |
 | `GET /debug/stream`                 | Dev/admin                   | SSE trace; hanya jika `DEBUG_ENABLED=true`                                              |
 | `POST /debug/load`                  | Dev/admin                   | Load generator `single`, `crowd`, `abuse`                                               |
+| `GET /debug/load/progress/:runId`   | Dev/admin                   | Progress live load run (polling per request, TTL 5 menit)                               |
 | `POST /debug/chaos`                 | Dev/admin                   | Simulasi dependency/worker failure                                                      |
 
 ## 9. Spesifikasi fitur
@@ -565,7 +566,7 @@ Bagian ini hanya berisi API dan script. Tidak ada dashboard HTML/SVG/Canvas buat
 - `GET /debug/stream` adalah endpoint SSE yang meneruskan event trace sebagai JSON. Konsumsinya lewat `curl -N` atau script, bukan halaman web.
 - Counter live (req/s, cache hit ratio, 429, distribusi operasi per shard, queue depth, breaker state, stok, order per status, replica lag) dilihat di dashboard Grafana pada Bagian 10.3.
 - Mode slow-motion melalui header `X-Debug-Slow: <ms>`; hanya aktif saat `DEBUG_ENABLED=true` dan admin terautentikasi.
-- `POST /debug/load`: skenario `single`, `crowd`, `abuse`; gunakan pembatasan agar tidak membanjiri environment tanpa sengaja.
+- `POST /debug/load`: skenario `single`, `crowd`, `abuse`; gunakan pembatasan agar tidak membanjiri environment tanpa sengaja. Progress live dipantau lewat `GET /debug/load/progress/:runId` (kirim `runId` di body request; hitungan per request: completed, succeeded, conflicts, rateLimited, failed, other, req/s, p95).
 - `POST /debug/chaos`: gateway fail/latency, worker failure rate, simulasi Redis/MongoDB degradation yang aman. Untuk failover MongoDB, sediakan prosedur manual/skrip yang sesuai mode topology.
 - Matikan satu instance API dengan Docker Compose; Nginx harus mengalihkan traffic ke instance sehat.
 - Stream trace tidak boleh menampilkan secret, token, email lengkap, atau payload pribadi.
